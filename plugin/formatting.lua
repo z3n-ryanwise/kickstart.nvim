@@ -1,5 +1,6 @@
 -- Formatting: conform.nvim
--- Provides auto-format on save and manual formatting with <leader>f.
+-- Manual formatting with <leader>f. Nothing is formatted on save: projects that
+-- need it enforce formatting through lint rules and CI instead.
 -- Conform automatically finds formatters in:
 --   1. node_modules/.bin (for prettier, eslint, etc)
 --   2. Project root (for local tool configs)
@@ -9,21 +10,7 @@
 vim.pack.add({ 'https://github.com/stevearc/conform.nvim' })
 
 require('conform').setup({
-  notify_on_error = false,
-  format_on_save = function(bufnr)
-    -- Disable "format_on_save lsp_fallback" for languages that don't
-    -- have a well standardized coding style. You can add additional
-    -- languages here or re-enable it for the disabled ones.
-    local disable_filetypes = { c = true, cpp = true, ruby = true }
-    if disable_filetypes[vim.bo[bufnr].filetype] then
-      return nil
-    else
-      return {
-        timeout_ms = 500,
-        lsp_format = 'fallback',
-      }
-    end
-  end,
+  notify_on_error = true,
   formatters_by_ft = {
     -- Lua
     lua = { 'stylua' },

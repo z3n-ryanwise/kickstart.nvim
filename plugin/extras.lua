@@ -14,6 +14,21 @@ vim.pack.add({
 
 require('guess-indent').setup({})
 
+-- Default for new JavaScript/TypeScript files, which have nothing to guess from.
+-- Existing files are left to guess-indent, and .editorconfig still wins.
+vim.api.nvim_create_autocmd('FileType', {
+  group = vim.api.nvim_create_augroup('js-indent-default', { clear = true }),
+  pattern = { 'javascript', 'javascriptreact', 'typescript', 'typescriptreact' },
+  callback = function(args)
+    if vim.api.nvim_buf_line_count(args.buf) > 1 or vim.fn.getline(1) ~= '' then
+      return
+    end
+    vim.bo.expandtab = true
+    vim.bo.shiftwidth = 2
+    vim.bo.softtabstop = 2
+  end,
+})
+
 require('todo-comments').setup({ signs = false })
 
 require('Comment').setup()

@@ -16,8 +16,9 @@ configuration across multiple files using Neovim's native `plugin/` directory.
 ├── plugin/                   # Auto-sourced by Neovim alphabetically on startup
 │   ├── 00-colorscheme.lua    # Colorscheme (00- prefix forces it to load first)
 │   ├── completion.lua        # blink.cmp + LuaSnip + lazydev
+│   ├── csv.lua               # csvview (aligned CSV columns)
 │   ├── extras.lua            # guess-indent, todo-comments, Comment.nvim, quickfix-reflector
-│   ├── formatting.lua        # conform.nvim (auto-format on save)
+│   ├── formatting.lua        # conform.nvim (manual format with <leader>f)
 │   ├── git.lua               # gitsigns
 │   ├── keymaps.lua           # All non-plugin keybindings
 │   ├── lsp.lua               # lspconfig + mason + fidget
@@ -27,6 +28,8 @@ configuration across multiple files using Neovim's native `plugin/` directory.
 │   ├── neo-tree.lua          # neo-tree file browser
 │   ├── treesitter.lua        # nvim-treesitter
 │   └── which-key.lua         # which-key popup keybind hints
+├── lua/jsx_indent.lua        # JSX/TSX indentation that copes with half-typed code
+├── after/queries/            # Additions to treesitter indent rules (JS/TS/JSX)
 ├── nvim-pack-lock.json       # Plugin lockfile (commit to version control)
 ├── vim-navigation-guide.md   # Learning guide (symlink)
 ├── keyboard/                 # Keyboard layout reference (symlink)

@@ -57,7 +57,8 @@ vim.api.nvim_create_autocmd('LspAttach', {
     map('gD', vim.lsp.buf.declaration, '[G]oto [D]eclaration')
 
     -- Find references for the word under your cursor.
-    map('gr', require('telescope.builtin').lsp_references, '[G]oto [R]eferences')
+    --  nowait: Neovim has built-in grn, gra, grr, etc. Without it, gr pauses for 'timeoutlen'.
+    vim.keymap.set('n', 'gr', require('telescope.builtin').lsp_references, { buffer = event.buf, nowait = true, desc = 'LSP: [G]oto [R]eferences' })
 
     -- Jump to the implementation of the word under your cursor.
     --  Useful when your language has ways of declaring types without an actual implementation.
@@ -146,12 +147,6 @@ vim.diagnostic.config({
   },
 })
 
--- LSP servers and clients are able to communicate to each other what features they support.
---  By default, Neovim doesn't support everything that is in the LSP specification.
---  When you add blink.cmp, luasnip, etc. Neovim now has *more* capabilities.
---  So, we create new capabilities with blink.cmp, and then broadcast that to the servers.
-local capabilities = require('blink.cmp').get_lsp_capabilities()
-
 -- Enable the following language servers
 --  Feel free to add/remove any LSPs that you want here. They will automatically be installed.
 --
@@ -162,17 +157,22 @@ local capabilities = require('blink.cmp').get_lsp_capabilities()
 --  - settings (table): Override the default settings passed when initializing the server.
 --        For example, to see the options for `lua_ls`, you could go to: https://luals.github.io/wiki/settings/
 local servers = {
-  -- clangd = {},
-  -- gopls = {},
-  -- pyright = {},
-  -- rust_analyzer = {},
-  -- ... etc. See `:help lspconfig-all` for a list of all the pre-configured LSPs
-  --
-  -- Some languages (like typescript) have entire language plugins that can be useful:
-  --    https://github.com/pmizio/typescript-tools.nvim
-  --
-  -- But for many setups, the LSP (`ts_ls`) will work just fine
-  -- ts_ls = {},
+  -- See `:help lspconfig-all` for a list of all the pre-configured LSPs
+  bashls = {}, -- Shell
+  clangd = {}, -- C and C++
+  gopls = {}, -- Go
+  jdtls = {}, -- Java
+  metals = {}, -- Scala (not in Mason: install with `cs install metals`)
+  pyright = {}, -- Python
+  ruby_lsp = {}, -- Ruby
+  rust_analyzer = {}, -- Rust
+  ts_ls = {}, -- JavaScript and TypeScript
+
+  -- Config files
+  dockerls = {}, -- Dockerfile
+  jsonls = {}, -- JSON
+  taplo = {}, -- TOML
+  yamlls = {}, -- YAML
 
   lua_ls = {
     -- cmd = { ... },
@@ -190,6 +190,27 @@ local servers = {
   },
 }
 
+-- Some servers need a program that Mason can't provide. Skip them on machines that
+-- don't have it, so there are no install or startup errors. Once the program is
+-- installed, restarting Neovim picks the server up.
+local requires = {
+  bashls = 'npm',
+  dockerls = 'npm',
+  gopls = 'go',
+  jdtls = 'java',
+  jsonls = 'npm',
+  metals = 'metals',
+  pyright = 'npm',
+  ruby_lsp = 'gem',
+  ts_ls = 'npm',
+  yamlls = 'npm',
+}
+for name, program in pairs(requires) do
+  if vim.fn.executable(program) == 0 then
+    servers[name] = nil
+  end
+end
+
 -- Ensure the servers and tools above are installed
 --
 -- To check the current status of installed tools and/or manually install
@@ -200,25 +221,35 @@ local servers = {
 --
 -- You can add other tools here that you want Mason to install
 -- for you, so that they are available from within Neovim.
-local ensure_installed = vim.tbl_keys(servers or {})
+local ensure_installed = vim.tbl_filter(function(name)
+  return name ~= 'metals' -- Not in Mason's registry
+end, vim.tbl_keys(servers))
 vim.list_extend(ensure_installed, {
   'stylua', -- Used to format Lua code
+  'shellcheck', -- Used by bashls for shell diagnostics
+
+  -- Formatters used by conform (see plugin/formatting.lua). rustfmt and gofmt come
+  -- with their toolchains. C, C++, Java and Scala are formatted by their servers.
+  'black',
+  'isort',
+  'prettier',
+  'shfmt',
+  { 'goimports', condition = function() return vim.fn.executable('go') == 1 end },
+  { 'rubocop', condition = function() return vim.fn.executable('gem') == 1 end },
 })
 require('mason-tool-installer').setup({ ensure_installed = ensure_installed })
 
-require('mason-lspconfig').setup({
-  ensure_installed = {}, -- explicitly set to an empty table (populates installs via mason-tool-installer)
-  automatic_installation = false,
-  handlers = {
-    function(server_name)
-      local server = servers[server_name] or {}
-      -- This handles overriding only values explicitly passed
-      -- by the server configuration above. Useful when disabling
-      -- certain features of an LSP (for example, turning off formatting for ts_ls)
-      server.capabilities = vim.tbl_deep_extend('force', {}, capabilities, server.capabilities or {})
-      require('lspconfig')[server_name].setup(server)
-    end,
-  },
-})
+-- Register our overrides before anything enables a server. These merge on top of
+-- the defaults from nvim-lspconfig. blink.cmp adds its completion capabilities to
+-- every server by itself, so they don't need to be passed here.
+-- See `:help vim.lsp.config()`
+for name, server in pairs(servers) do
+  vim.lsp.config(name, server)
+  vim.lsp.enable(name)
+end
+
+-- Translates server names to mason package names (lua_ls -> lua-language-server) and
+-- enables any other servers installed by hand through :Mason.
+require('mason-lspconfig').setup({ automatic_enable = true })
 
 -- vim: ts=2 sts=2 sw=2 et
